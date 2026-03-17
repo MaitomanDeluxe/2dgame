@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>スマホ対応オンラインゲーム</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
+    <style>
+        /* 画面いっぱいにキャンバスを広げ、スクロールを無効化 */
+        body { margin: 0; overflow: hidden; background: #222; touch-action: none; }
+        canvas { display: block; }
+        /* ジョイスティックを置くエリア */
+        #zone_joystick { position: absolute; left: 50px; bottom: 50px; width: 150px; height: 150px; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="zone_joystick"></div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let players = {}; // 全プレイヤーの位置情報
+        const myId = Math.random().toString(36).substring(2, 9); // 自分の適当なID
+
+        // 1. WebSocketでバックエンドに接続
+        // ※ 実際にデプロイしたら、ここをCloudflareのURL（wss://...）に変更します
+        const ws = new WebSocket('ws://localhost:8787/ws?id=' + myId);
+
+        ws.onmessage = (event) => {
+            players = JSON.parse(event.data);
+            draw(); // データが届くたびに画面を更新
+        };
+
+        // 2. ジョイスティックの設定
+        const manager = nipplejs.create({
+            zone: document.getElementById('zone_joystick'),
+            mode: 'static',
+            position: { left: '50%', top: '50%' },
+            color: 'white'
+        });
+
+        // ジョイスティックを動かしたときの処理
+        manager.on('move', (e, data) => {
+            // スティックの傾きと力から、XYの移動スピードを計算
+            const force = Math.min(data.force, 1);
+            const dx = Math.cos(data.angle.radian) * force * 5;
+            const dy = -Math.sin(data.angle.radian) * force * 5;
+            
+            // サーバーに「自分はこのくらい動いたよ」と送信
+            ws.send(JSON.stringify({ type: 'move', dx, dy }));
+        });
+
+        // 3. 描画処理
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let id in players) {
+                const p = players[id];
+                // 自分は水色、他人は赤色で描画
+                ctx.fillStyle = id === myId ? 'cyan' : 'red';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    </script>
+</body>
+</html>
