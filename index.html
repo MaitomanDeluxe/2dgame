@@ -28,7 +28,7 @@
 
         // 1. WebSocketでバックエンドに接続
         // ※ 実際にデプロイしたら、ここをCloudflareのURL（wss://...）に変更します
-        const ws = new WebSocket('ws://localhost:8787/ws?id=' + myId);
+        const ws = new WebSocket('ws://fpsgame.maitomandeluxe.workers.dev/ws?id=' + myId);
 
         ws.onmessage = (event) => {
             players = JSON.parse(event.data);
